@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RelePreu</title>
+<script>
+  // Tema abans de pintar, per evitar el parpelleig
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('rp-theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f3f4f6; --card: #ffffff; --text: #16191d; --muted: #646b75; --line: #e3e6ea;
+    --accent: #2457d6; --accent-soft: #e6edfc; --on-accent: #ffffff;
+    --ok: #15803d; --ok-soft: #dcf3e4; --bad: #c2410c; --bad-soft: #fde8dc;
+    --bar-ok: #2f9e5b; --bar-bad: #e4572e; --bar-none: #c9ced6;
+    --cell-off: #eceef2; --cell-on: #2f9e5b;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 6px rgba(16, 24, 40, .05);
+  }
+  [data-theme="dark"] {
+    --bg: #0e1013; --card: #171a1f; --text: #e8eaed; --muted: #9aa2ad; --line: #2a2f36;
+    --accent: #6d97ff; --accent-soft: #1d2740; --on-accent: #0b0d10;
+    --ok: #4ade80; --ok-soft: #12301f; --bad: #fb923c; --bad-soft: #3a2113;
+    --bar-ok: #3fb96f; --bar-bad: #f06a43; --bar-none: #3a4049;
+    --cell-off: #242931; --cell-on: #3fb96f;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 14px 12px 90px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 2px 14px; }
+  h1 { font-size: 1.35rem; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 1.02rem; margin: 0; }
+  h3 { font-size: .95rem; margin: 18px 0 4px; }
+  .sub, .muted { color: var(--muted); font-size: .88rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .hint { color: var(--muted); font-size: .85rem; margin: 6px 0 10px; }
+  .banner { background: var(--bad-soft); color: var(--bad); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: .9rem; }
+
+  button { font: inherit; color: inherit; }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 9px 14px; cursor: pointer; font-weight: 600; }
+  .btn:hover { border-color: var(--muted); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.small { padding: 6px 11px; font-size: .86rem; font-weight: 500; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; display: grid; place-items: center; }
+  .icon-btn svg { width: 20px; height: 20px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Estat */
+  .status { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .label { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .big, .chart, .stats, .chart-info { font-variant-numeric: tabular-nums; }
+  .big { font-size: 2.1rem; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+  .big small { font-size: .95rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .big.cheap { color: var(--ok); }
+  .big.expensive { color: var(--bad); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.25rem; padding: 6px 14px; border-radius: 999px; background: var(--cell-off); }
+  .pill::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .pill.on { background: var(--ok-soft); color: var(--ok); }
+  .pill.on::before { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 25%, transparent); }
+  .reason { margin-top: 8px; font-size: .9rem; }
+  .note { margin-top: 6px; font-size: .84rem; color: var(--bad); }
+
+  /* Mode */
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--cell-off); border-radius: 12px; padding: 4px; gap: 4px; margin-top: 10px; }
+  .seg button { border: 0; background: transparent; padding: 10px 6px; border-radius: 9px; cursor: pointer; font-weight: 600; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .seg button[data-mode="on"][aria-pressed="true"] { color: var(--ok); }
+  .seg button[data-mode="off"][aria-pressed="true"] { color: var(--bad); }
+
+  /* Pestanyes i gràfic */
+  .tabs { display: inline-flex; background: var(--cell-off); border-radius: 10px; padding: 3px; }
+  .tabs button { border: 0; background: transparent; padding: 6px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  .chart { position: relative; width: 100%; min-height: 200px; margin-top: 6px; }
+  .chart svg { display: block; width: 100%; user-select: none; -webkit-user-select: none; }
+  .chart text { fill: var(--muted); font-size: 11px; }
+  .chart .grid-l { stroke: var(--line); stroke-width: 1; }
+  .chart .zero { stroke: var(--muted); stroke-width: 1; }
+  .chart .b { transition: opacity .15s; }
+  .chart .b.ok { fill: var(--bar-ok); }
+  .chart .b.bad { fill: var(--bar-bad); }
+  .chart .b.none { fill: var(--bar-none); }
+  .chart .b.off { opacity: .32; }
+  .chart .b.sel { stroke: var(--text); stroke-width: 2; }
+  .chart .thr { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .8; }
+  .chart .thr-t { fill: var(--text); font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
+  .chart .now-m { fill: var(--text); }
+  .chart .hit { fill: transparent; cursor: pointer; }
+  .chart .empty { display: grid; place-items: center; min-height: 200px; text-align: center; color: var(--muted); padding: 20px; border: 1px dashed var(--line); border-radius: 10px; }
+  .chart-info { min-height: 1.5em; font-size: .9rem; margin-top: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .82rem; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .sw.ok { background: var(--bar-ok); } .sw.bad { background: var(--bar-bad); }
+  .sw.off { background: var(--bar-ok); opacity: .32; } .sw.none { background: var(--bar-none); }
+  .sw.thr { width: 16px; height: 0; border-top: 2px dashed var(--text); border-radius: 0; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .86rem; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .stats b { font-weight: 600; }
+
+  /* Formulari */
+  .form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+  .form label { display: flex; flex-direction: column; gap: 5px; font-size: .86rem; color: var(--muted); font-weight: 500; }
+  .form input, .form select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; width: 100%; min-height: 42px; }
+  .form input.invalid { border-color: var(--bad); background: var(--bad-soft); }
+  .unit { position: relative; }
+  .unit input { padding-right: 62px; }
+  .unit::after { content: "€/kWh"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .85rem; pointer-events: none; }
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+
+  /* Graella d'horari */
+  .grid { display: grid; gap: 3px; touch-action: manipulation; }
+  .grid .gh { border: 0; background: transparent; color: var(--muted); font-size: .72rem; font-weight: 600; padding: 0; cursor: pointer; border-radius: 6px; display: grid; place-items: center; min-height: 22px; }
+  .grid .gh:hover { background: var(--cell-off); color: var(--text); }
+  .grid .gh.today { color: var(--accent); }
+  .grid .corner { cursor: default; }
+  .grid .corner:hover { background: transparent; }
+  .grid .c { background: var(--cell-off); border-radius: 5px; cursor: pointer; min-height: 24px; }
+  .grid .c.on { background: var(--cell-on); }
+  .grid .c.cur { outline: 2px solid var(--text); outline-offset: -2px; }
+  .grid.wide { grid-template-columns: 2.4rem repeat(24, minmax(0, 1fr)); }
+  .grid.wide .c { min-height: 26px; }
+  .grid.narrow { grid-template-columns: 3.2rem repeat(7, minmax(0, 1fr)); }
+  .grid.narrow .c { min-height: 30px; }
+  .save-bar { position: sticky; bottom: 10px; border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0, 0, 0, .10); display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; padding: 10px; border-radius: 12px; background: var(--card); background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(6px); }
+  .dirty { color: var(--bad); font-size: .88rem; font-weight: 600; }
+
+  /* Dades */
+  .info { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 6px 0 0; font-size: .9rem; }
+  .info dt { color: var(--muted); }
+  .info dd { margin: 0; overflow-wrap: anywhere; }
+  .warn { color: var(--bad); }
+
+  /* Accés remot (Supabase) */
+  .top-btns { display: flex; align-items: center; gap: 8px; }
+  .form.login { align-items: end; }
+  body.need-login .wrap > section:not(#loginCard) { display: none; }
+
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .92rem; font-weight: 500; transition: .2s; max-width: calc(100% - 24px); z-index: 10; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { background: var(--bad); color: #fff; }
+
+  @media (max-width: 640px) {
+    .status { grid-template-columns: 1fr; gap: 14px; }
+    .form { grid-template-columns: 1fr; }
+    .big { font-size: 1.9rem; }
+    .card { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>RelePreu</h1>
+      <div class="sub" id="clock">Connectant…</div>
+      <div class="sub" id="cloudLine" hidden></div>
+    </div>
+    <div class="top-btns">
+      <button class="btn small" id="logoutBtn" type="button" hidden>Surt</button>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Canvia entre mode clar i fosc" title="Mode clar / fosc">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <!-- Inici de sessió (només a la web remota, amb Supabase) -->
+  <section class="card" id="loginCard" hidden>
+    <h2>Inicia la sessió</h2>
+    <p class="hint">Aquesta és la web remota de RelePreu: les dades passen per Supabase. Entra amb el teu usuari de Supabase.</p>
+    <form class="form login" id="loginForm">
+      <label>Correu
+        <input id="loginEmail" type="email" autocomplete="username" required>
+      </label>
+      <label>Contrasenya
+        <input id="loginPass" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary" type="submit" id="loginBtn">Entra</button>
+    </form>
+  </section>
+
+  <!-- Estat actual -->
+  <section class="card status" aria-live="polite">
+    <div>
+      <div class="label" id="priceLabel">Preu ara</div>
+      <div class="big" id="priceBig"><span id="priceNow">—</span> <small>€/kWh</small></div>
+      <div class="muted" id="thrNow">Llindar: —</div>
+    </div>
+    <div>
+      <div class="label">Relé</div>
+      <div class="pill" id="relayPill">—</div>
+      <div class="reason" id="relayReason"></div>
+      <div class="note" id="relayPending" hidden></div>
+    </div>
+  </section>
+
+  <!-- Mode -->
+  <section class="card">
+    <h2>Mode</h2>
+    <div class="seg" id="modeSeg">
+      <button type="button" data-mode="auto" aria-pressed="false">Automàtic</button>
+      <button type="button" data-mode="on" aria-pressed="false">Forçat ON</button>
+      <button type="button" data-mode="off" aria-pressed="false">Forçat OFF</button>
+    </div>
+    <p class="hint">El mode s'aplica a l'instant. En automàtic, el relé s'encén si el preu és igual o inferior al llindar i l'hora és dins l'horari permès.</p>
+  </section>
+
+  <!-- Gràfic -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Preus per hores</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="0" aria-selected="true">Avui</button>
+        <button type="button" role="tab" data-tab="1" aria-selected="false">Demà</button>
+      </div>
+    </div>
+    <div class="muted" id="chartTitle"></div>
+    <div class="chart" id="chart"></div>
+    <div class="chart-info" id="chartInfo"></div>
+    <div class="legend">
+      <span><i class="sw ok"></i>Igual o per sota del llindar</span>
+      <span><i class="sw bad"></i>Per sobre del llindar</span>
+      <span><i class="sw off"></i>Fora de l'horari</span>
+      <span><i class="sw none"></i>Sense dada</span>
+      <span><i class="sw thr"></i>Llindar</span>
+    </div>
+    <div class="stats" id="chartStats"></div>
+  </section>
+
+  <!-- Configuració -->
+  <section class="card">
+    <h2>Configuració</h2>
+    <div class="form">
+      <label>Llindar de preu
+        <span class="unit"><input id="thr" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="0,120"></span>
+      </label>
+      <label>Font del preu
+        <select id="src">
+          <option value="pvpc">PVPC (tarifa regulada)</option>
+          <option value="spot">Mercat spot (majorista)</option>
+        </select>
+      </label>
+      <label>Si no hi ha dades de preu
+        <select id="nod">
+          <option value="off">Relé apagat</option>
+          <option value="on">Relé encès</option>
+        </select>
+      </label>
+    </div>
+
+    <h3>Horari permès</h3>
+    <p class="hint">Toca una cel·la per activar-la o desactivar-la, o el nom d'un dia o d'una hora per canviar-los sencers. Amb el ratolí també pots arrossegar. El relé només s'encén en les hores marcades en verd.</p>
+    <div class="row-btns">
+      <button type="button" class="btn small" id="allBtn">Totes les hores</button>
+      <button type="button" class="btn small" id="noneBtn">Cap hora</button>
+    </div>
+    <div class="grid" id="grid" role="grid" aria-label="Horari permès"></div>
+
+    <div class="save-bar">
+      <span class="dirty" id="dirty" hidden>Tens canvis sense desar</span>
+      <button type="button" class="btn primary" id="saveBtn">Desa la configuració</button>
+    </div>
+  </section>
+
+  <!-- Dades i dispositiu -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Dades</h2>
+      <button type="button" class="btn" id="refreshBtn">Actualitza els preus</button>
+    </div>
+    <dl class="info" id="info"></dl>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const DAYS = ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg'];
+const DAYS_LONG = ['dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte', 'diumenge'];
+const SRC_NAMES = { pvpc: 'PVPC', spot: 'Spot' };
+const ALL = 0xFFFFFF;
+const THR_MIN = -1, THR_MAX = 5;
+
+// ---------- Accés remot (Supabase) ----------
+// Aquesta mateixa pàgina funciona de dues maneres:
+//  - Servida per l'ESP32 (http://relepreu.local): parla directament amb l'ESP32, com sempre.
+//  - Publicada a GitHub Pages (https://...): llegeix i escriu a Supabase, que fa de bústia amb l'ESP32.
+// L'adreça i la clau pública de Supabase NO són secretes: el que protegeix les dades són
+// les regles RLS (supabase/setup.sql) i el teu usuari i contrasenya.
+const SB_URL = 'https://wngovzcqfdqpaikuimum.supabase.co';              // sense "/" al final
+const SB_KEY = 'sb_publishable_c_9sv5oLwRq-lhTPza56Pg_gByIIrM0';        // clau pública del projecte
+// Mode remot si la pàgina no ve de l'ESP32 (que va per http) o si l'adreça porta "?cloud" (per a proves)
+const CLOUD = location.protocol !== 'http:' || /[?&]cloud(=|&|$)/.test(location.search);
+const POLL_MS = CLOUD ? 10000 : 15000;
+
+let st = null;      // darrer estat rebut de l'ESP32
+let saved = null;   // configuració desada a l'ESP32
+let draft = null;   // configuració que s'està editant
+let tab = 0;        // 0 = avui, 1 = demà
+let selHour = null; // barra seleccionada al gràfic
+let pendTimer = null;
+
+// ---------- Format ----------
+const nfCache = {};
+function fmt(v, dec = 4) {
+  if (v == null || !isFinite(v)) return '—';
+  const k = dec;
+  if (!nfCache[k]) nfCache[k] = new Intl.NumberFormat('ca-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return nfCache[k].format(v);
+}
+const pad2 = (n) => String(n).padStart(2, '0');
+const hourRange = (h) => pad2(h) + ':00–' + pad2((h + 1) % 24) + ':00';
+function parseNum(s) {
+  s = String(s).trim().replace(/\s/g, '').replace(',', '.');
+  if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(s)) return NaN;
+  return parseFloat(s);
+}
+function numToInput(v) { return String(v).replace('.', ','); }
+function weekdayOf(dateStr) { // 0 = dilluns
+  return (new Date(dateStr + 'T12:00:00').getDay() + 6) % 7;
+}
+function dateLong(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('ca-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function uptime(s) {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? d + ' d ' : '') + (d || h ? h + ' h ' : '') + m + ' min';
+}
+const bit = (m, h) => (m >>> h) & 1;
+
+// ---------- Avisos ----------
+let toastTimer = null;
+function toast(msg, err = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, err ? 5000 : 2800);
+}
+function banner(msg) {
+  const b = $('#banner');
+  b.hidden = !msg;
+  b.textContent = msg || '';
+}
+
+// ---------- Supabase ----------
+class NeedLogin extends Error {}   // error especial: cal mostrar la pantalla d'inici de sessió
+let sbSession = null;              // {access_token, refresh_token, expires_at}
+let sbRefreshing = null;           // renovació del testimoni en curs (per no fer-ne dues alhora)
+let cloudPending = null;           // {rev, config}: canvi enviat que l'ESP32 encara no ha aplicat
+
+function sbLoad() {
+  try { sbSession = JSON.parse(localStorage.getItem('rp-sb')); } catch (e) { sbSession = null; }
+}
+function sbStore(j) {
+  sbSession = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000 };
+  try { localStorage.setItem('rp-sb', JSON.stringify(sbSession)); } catch (e) { /* sense emmagatzematge */ }
+}
+function sbForget() {
+  sbSession = null;
+  try { localStorage.removeItem('rp-sb'); } catch (e) { /* sense emmagatzematge */ }
+}
+
+// Petició a Supabase. "auth" = afegeix el testimoni de l'usuari (cal haver iniciat sessió)
+async function sbFetch(path, opt = {}, auth = true) {
+  if (!SB_URL || !SB_KEY) throw new Error('Falta posar SB_URL i SB_KEY a index.html');
+  const headers = Object.assign({ apikey: SB_KEY, 'Content-Type': 'application/json' }, opt.headers || {});
+  if (auth) {
+    await sbEnsureToken();
+    headers.Authorization = 'Bearer ' + sbSession.access_token;
+  }
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 20000);
+  let r;
+  try { r = await fetch(SB_URL + path, Object.assign({}, opt, { headers, cache: 'no-store', signal: ctl.signal })); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? 'Supabase no respon' : 'No hi ha connexió amb Supabase'); }
+  finally { clearTimeout(to); }
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* sense JSON */ }
+  if (auth && r.status === 401) {
+    sbForget();
+    showLogin();
+    throw new NeedLogin('La sessió ha caducat: torna a entrar');
+  }
+  if (!r.ok) {
+    const err = new Error((j && (j.msg || j.message || j.error_description || j.error)) || ('Error ' + r.status));
+    err.status = r.status;
+    throw err;
+  }
+  return j;
+}
+
+// El testimoni d'accés dura ~1 h: abans que caduqui, se'n demana un de nou
+async function sbEnsureToken() {
+  if (!sbSession) { showLogin(); throw new NeedLogin('Cal iniciar sessió'); }
+  if (Date.now() < sbSession.expires_at - 60000) return;
+  if (!sbRefreshing) {
+    sbRefreshing = (async () => {
+      try {
+        sbStore(await sbFetch('/auth/v1/token?grant_type=refresh_token',
+          { method: 'POST', body: JSON.stringify({ refresh_token: sbSession.refresh_token }) }, false));
+      } catch (e) {
+        if (e.status >= 400 && e.status < 500) {  // la sessió ja no és vàlida
+          sbForget();
+          showLogin();
+          throw new NeedLogin('La sessió ha caducat: torna a entrar');
+        }
+        throw e;  // problema de connexió: es tornarà a provar
+      } finally {
+        sbRefreshing = null;
+      }
+    })();
+  }
+  await sbRefreshing;
+}
+
+async function sbLogin(email, password) {
+  try {
+    sbStore(await sbFetch('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) }, false));
+  } catch (e) {
+    if (e.status === 400) throw new Error('Correu o contrasenya incorrectes');
+    throw e;
+  }
+}
+
+async function sbLogout() {
+  try { await sbFetch('/auth/v1/logout', { method: 'POST' }); } catch (e) { /* igualment tanquem la sessió aquí */ }
+  sbForget();
+  showLogin();
+}
+
+function showLogin() {
+  document.body.classList.add('need-login');
+  $('#loginCard').hidden = false;
+  $('#logoutBtn').hidden = true;
+  $('#cloudLine').hidden = true;
+  $('#clock').textContent = 'Accés remot';
+  banner(SB_URL && SB_KEY ? '' : 'Falta posar SB_URL i SB_KEY a index.html');
+}
+function hideLogin() {
+  document.body.classList.remove('need-login');
+  $('#loginCard').hidden = true;
+  $('#logoutBtn').hidden = false;
+}
+
+// Llegeix l'estat que l'ESP32 ha publicat a Supabase
+async function cloudState() {
+  const rows = await sbFetch('/rest/v1/estat?id=eq.1&select=data,updated_at');
+  const row = rows && rows[0];
+  if (!row) throw new Error("No es pot llegir l'estat de Supabase (has executat supabase/setup.sql?)");
+  if (!row.data) throw new Error("L'ESP32 encara no ha enviat cap estat a Supabase");
+  const s = row.data;
+  s.cloudAge = Math.max(0, Math.round((Date.now() - Date.parse(row.updated_at)) / 1000));
+  if (cloudPending) {
+    // Mentre l'ESP32 no apliqui el canvi, ensenyem la configuració que hem enviat
+    if (s.cloud && s.cloud.rev >= cloudPending.rev) cloudPending = null;
+    else { s.config = Object.assign({}, s.config, cloudPending.config); s.cloudWaiting = true; }
+  }
+  return s;
+}
+
+// Escriu un canvi de configuració (parcial) a Supabase
+async function cloudConfig(body) {
+  const cur = await sbFetch('/rest/v1/config?id=eq.1&select=data');
+  const base = (cur && cur[0] && cur[0].data) || (st && st.config) || {};
+  const data = Object.assign({}, base, body);
+  const res = await sbFetch('/rest/v1/config?id=eq.1&select=rev,data', {
+    method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ data }),
+  });
+  if (!res || !res[0]) throw new Error("No s'ha pogut desar a Supabase");
+  cloudPending = { rev: res[0].rev, config: res[0].data };
+  return cloudState();
+}
+
+// Demana a l'ESP32 que torni a descarregar els preus
+async function cloudRefresh() {
+  await sbFetch('/rest/v1/config?id=eq.1', {
+    method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ refresh_req: Date.now() }),
+  });
+  return cloudState();
+}
+
+function cloudApi(path, body) {
+  if (path === '/api/state') return cloudState();
+  if (path === '/api/config') return cloudConfig(body);
+  if (path === '/api/refresh') return cloudRefresh();
+  throw new Error('Funció desconeguda: ' + path);
+}
+
+// ---------- API ----------
+async function api(path, body) {
+  if (CLOUD) return cloudApi(path, body);
+  const opt = body === undefined
+    ? { cache: 'no-store' }
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 30000);
+  opt.signal = ctl.signal;
+  let r;
+  try { r = await fetch(path, opt); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? "L'ESP32 no respon" : "No hi ha connexió amb l'ESP32"); }
+  finally { clearTimeout(to); }
+  let j = null;
+  try { j = await r.json(); } catch (e) { /* sense JSON */ }
+  if (!r.ok) {
+    if (r.status === 401) throw new Error('Cal iniciar sessió: torna a carregar la pàgina');
+    throw new Error((j && j.error) || ('Error ' + r.status));
+  }
+  return j;
+}
+
+// ---------- Estat i configuració ----------
+function cfgOf(s) {
+  return { threshold: s.config.threshold, source: s.config.source, noData: s.config.noData, schedule: s.config.schedule.slice() };
+}
+function isDirty() { return !!(draft && saved) && JSON.stringify(draft) !== JSON.stringify(saved); }
+function updateDirty() {
+  const d = isDirty();
+  $('#dirty').hidden = !d;
+}
+function effThr() { return isFinite(draft && draft.threshold) ? draft.threshold : (saved ? saved.threshold : 0); }
+
+function applyState(s, forceForm = false) {
+  const keepDraft = !forceForm && isDirty();
+  st = s;
+  saved = cfgOf(s);
+  if (!keepDraft) { draft = cfgOf(s); fillForm(); }
+  updateDirty();
+  renderStatus();
+  renderCloudLine();
+  renderMode();
+  renderChart();
+  paintGrid();
+  renderInfo();
+}
+
+async function loadState() {
+  if (CLOUD && !sbSession) return;  // primer cal iniciar sessió
+  try {
+    applyState(await api('/api/state'));
+    let warn = '';
+    if (CLOUD && st.cloudAge > 120) {
+      warn = "L'ESP32 no envia dades des de fa " + Math.round(st.cloudAge / 60) +
+        ' min: pot estar apagat o sense Internet. El que veus pot no ser actual.';
+    }
+    banner(warn);
+  } catch (e) {
+    if (e instanceof NeedLogin) return;
+    banner(e.message + '. Es tornarà a provar en ' + POLL_MS / 1000 + ' s.');
+  }
+}
+
+// Línia d'estat de l'accés remot (sota el rellotge)
+function renderCloudLine() {
+  const el = $('#cloudLine');
+  if (!CLOUD || !st) { el.hidden = true; return; }
+  el.hidden = false;
+  const age = st.cloudAge < 60 ? st.cloudAge + ' s' : Math.round(st.cloudAge / 60) + ' min';
+  el.textContent = st.cloudWaiting
+    ? 'Remot · canvi enviat, esperant que l\'ESP32 l\'apliqui (uns 10 s)…'
+    : 'Remot · dades de fa ' + age;
+}
+
+// ---------- Estat actual ----------
+function renderStatus() {
+  const s = st;
+  $('#clock').textContent = s.timeValid
+    ? DAYS_LONG[s.day].charAt(0).toUpperCase() + DAYS_LONG[s.day].slice(1) + ', ' + s.time.slice(8, 10) + '/' + s.time.slice(5, 7) + ' · ' + s.time.slice(11, 16) + ' (hora de l\'ESP32)'
+    : "Esperant l'hora (NTP)…";
+
+  const src = s.config.source;
+  $('#priceLabel').textContent = 'Preu ara · ' + SRC_NAMES[src] + (s.timeValid ? ' · ' + hourRange(s.hour) : '');
+  $('#priceNow').textContent = fmt(s.price);
+  const big = $('#priceBig');
+  big.classList.toggle('cheap', s.price != null && s.price <= s.config.threshold);
+  big.classList.toggle('expensive', s.price != null && s.price > s.config.threshold);
+  $('#thrNow').textContent = 'Llindar: ' + fmt(s.config.threshold) + ' €/kWh';
+
+  const pill = $('#relayPill');
+  pill.textContent = s.relay ? 'ENCÈS' : 'APAGAT';
+  pill.classList.toggle('on', s.relay);
+  $('#relayReason').textContent = s.reason || '';
+  const pend = $('#relayPending');
+  clearTimeout(pendTimer);
+  if (s.relay !== s.desired) {
+    pend.hidden = false;
+    pend.textContent = 'Passarà a ' + (s.desired ? 'ENCÈS' : 'APAGAT') + ' d\'aquí a ' + s.pendingSecs + ' s (protecció contra commutacions seguides)';
+    pendTimer = setTimeout(loadState, (s.pendingSecs + 1) * 1000);
+  } else {
+    pend.hidden = true;
+  }
+}
+
+function renderMode() {
+  document.querySelectorAll('#modeSeg button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === st.config.mode));
+  });
+}
+
+async function setMode(mode) {
+  if (st && st.config.mode === mode) return;
+  try {
+    applyState(await api('/api/config', { mode }));
+    toast(mode === 'auto' ? 'Mode automàtic' : mode === 'on' ? 'Relé forçat a ON' : 'Relé forçat a OFF');
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- Gràfic ----------
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+function decimalsOf(step) {
+  if (step >= 1) return 0;
+  const s = String(+step.toFixed(6));
+  return s.includes('.') ? s.split('.')[1].length : 0;
+}
+
+function dayData() {
+  const d = st && st.days[tab];
+  if (!d || !d.date) return null;
+  const prices = d[draft.source];
+  if (!prices || !prices.some((v) => v != null)) return null;
+  return { date: d.date, prices, wd: weekdayOf(d.date) };
+}
+
+function renderChart() {
+  const el = $('#chart');
+  if (!st || !draft) return;
+  const dd = dayData();
+  const day = st.days[tab];
+  $('#chartTitle').textContent = day && day.date
+    ? dateLong(day.date) + ' · ' + SRC_NAMES[draft.source]
+    : (tab ? 'Demà' : 'Avui') + ' · ' + SRC_NAMES[draft.source];
+
+  if (!dd) {
+    const msg = tab
+      ? 'Encara no hi ha preus de demà. Es publiquen cap a les 20:15; a partir de les ' + (st.tomorrowFrom || 20) + ':00 l\'ESP32 els demana cada 20 minuts.' + (st.errTomorrow ? ' Darrer intent: ' + st.errTomorrow + '.' : '')
+      : 'No hi ha preus d\'avui per a ' + SRC_NAMES[draft.source] + '. L\'ESP32 ho torna a provar cada minut.' + (st.errToday ? ' Error: ' + st.errToday + '.' : '');
+    el.innerHTML = '';
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = msg;
+    el.appendChild(e);
+    $('#chartInfo').textContent = '';
+    $('#chartStats').innerHTML = '';
+    return;
+  }
+
+  const thr = effThr();
+  const sched = draft.schedule[dd.wd];
+  const P = dd.prices;
+  const W = Math.max(280, el.clientWidth || 600);
+  const H = W < 520 ? 210 : 250;
+  const padL = 46, padR = 6, padT = 16, padB = 22;
+  const vals = P.filter((v) => v != null);
+  let lo = Math.min(0, thr, ...vals), hi = Math.max(0, thr, ...vals);
+  if (hi - lo < 1e-6) hi = lo + 0.01;
+  const step = niceStep((hi - lo) / 4);
+  lo = Math.floor(lo / step + 1e-9) * step;
+  hi = Math.ceil(hi / step - 1e-9) * step;
+  if (hi - Math.max(...vals, thr) < step * 0.15) hi += step;  // espai per a la marca "ara"
+  const dec = decimalsOf(step);
+  const y = (v) => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  const bw = (W - padL - padR) / 24;
+  const gap = Math.max(1, bw * 0.18);
+  const lblEvery = bw >= 24 ? 1 : bw >= 13 ? 2 : 3;
+  const nowH = tab === 0 && st.timeValid ? st.hour : -1;
+
+  let svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Gràfic de preus per hores">';
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    const yy = y(v).toFixed(1);
+    svg += '<line class="grid-l" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + yy + '" y2="' + yy + '"/>';
+    svg += '<text x="' + (padL - 6) + '" y="' + (+yy + 4) + '" text-anchor="end">' + fmt(Math.abs(v) < 1e-9 ? 0 : v, dec) + '</text>';
+  }
+  if (lo < 0) svg += '<line class="zero" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>';
+
+  for (let h = 0; h < 24; h++) {
+    const v = P[h];
+    const x = padL + h * bw + gap / 2, w = bw - gap;
+    let cls, y1, hh;
+    if (v == null) {
+      cls = 'none'; y1 = y(0) - 3; hh = 3;
+    } else {
+      cls = v <= thr ? 'ok' : 'bad';
+      const a = y(v), b = y(0);
+      y1 = Math.min(a, b); hh = Math.max(1.5, Math.abs(a - b));
+    }
+    if (!bit(sched, h)) cls += ' off';
+    if (h === selHour) cls += ' sel';
+    svg += '<rect class="b ' + cls + '" x="' + x.toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + Math.min(3, w / 4).toFixed(1) + '"/>';
+    if (h === nowH) {
+      const cx = x + w / 2, ty = y1 - 5;
+      svg += '<path class="now-m" d="M' + (cx - 5) + ' ' + (ty - 6) + 'L' + (cx + 5) + ' ' + (ty - 6) + 'L' + cx + ' ' + ty + 'Z"/>';
+    }
+    if (h % lblEvery === 0) {
+      svg += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle"' + (h === nowH ? ' style="fill:var(--text);font-weight:700"' : '') + '>' + h + '</text>';
+    }
+    svg += '<rect class="hit" data-h="' + h + '" x="' + (padL + h * bw).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H + '"/>';
+  }
+  const ty = y(thr).toFixed(1);
+  svg += '<line class="thr" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + ty + '" y2="' + ty + '"/>';
+  svg += '<text class="thr-t" x="' + (W - padR - 2) + '" y="' + (+ty - 5) + '" text-anchor="end">llindar ' + fmt(thr, 3) + '</text>';
+  svg += '</svg>';
+  el.innerHTML = svg;
+
+  showInfo(selHour != null ? selHour : (nowH >= 0 ? nowH : null), dd);
+
+  // Resum del dia
+  let mi = -1, ma = -1, sum = 0, n = 0, cheap = 0;
+  for (let h = 0; h < 24; h++) {
+    const v = P[h];
+    if (v == null) continue;
+    if (mi < 0 || v < P[mi]) mi = h;
+    if (ma < 0 || v > P[ma]) ma = h;
+    sum += v; n++;
+    if (v <= thr && bit(sched, h)) cheap++;
+  }
+  $('#chartStats').innerHTML =
+    '<span>Mínim <b>' + fmt(P[mi]) + '</b> (' + pad2(mi) + ' h)</span>' +
+    '<span>Màxim <b>' + fmt(P[ma]) + '</b> (' + pad2(ma) + ' h)</span>' +
+    '<span>Mitjana <b>' + fmt(sum / n) + '</b></span>' +
+    '<span><b>' + cheap + ' h</b> per sota del llindar dins l\'horari</span>';
+}
+
+function showInfo(h, dd) {
+  dd = dd || dayData();
+  const info = $('#chartInfo');
+  if (h == null || !dd) { info.textContent = 'Toca una barra per veure\'n el detall.'; return; }
+  const v = dd.prices[h];
+  const allowed = bit(draft.schedule[dd.wd], h);
+  let t = hourRange(h) + ' · ';
+  if (v == null) t += 'sense dada';
+  else t += fmt(v) + ' €/kWh · ' + (v <= effThr() ? 'igual o per sota del llindar' : 'per sobre del llindar');
+  if (!allowed) t += ' · fora de l\'horari';
+  if (tab === 0 && st.timeValid && h === st.hour) t = 'Ara: ' + t;
+  info.textContent = t;
+}
+
+// ---------- Graella d'horari ----------
+const mqWide = matchMedia('(min-width: 720px)');
+function renderGrid() {
+  const g = $('#grid');
+  const wide = mqWide.matches;
+  g.className = 'grid ' + (wide ? 'wide' : 'narrow');
+  const cell = (d, h) => '<div class="c" role="gridcell" data-d="' + d + '" data-h="' + h + '" title="' + DAYS_LONG[d] + ' ' + hourRange(h) + '"></div>';
+  const dayBtn = (d) => '<button type="button" class="gh" data-day="' + d + '" title="Canvia tot el ' + DAYS_LONG[d] + '">' + DAYS[d] + '</button>';
+  const hourBtn = (h) => '<button type="button" class="gh" data-hour="' + h + '" title="Canvia les ' + pad2(h) + ':00 de tots els dies">' + (wide ? h : pad2(h) + ':00') + '</button>';
+  let html = '<div class="gh corner"></div>';
+  if (wide) {
+    for (let h = 0; h < 24; h++) html += hourBtn(h);
+    for (let d = 0; d < 7; d++) {
+      html += dayBtn(d);
+      for (let h = 0; h < 24; h++) html += cell(d, h);
+    }
+  } else {
+    for (let d = 0; d < 7; d++) html += dayBtn(d);
+    for (let h = 0; h < 24; h++) {
+      html += hourBtn(h);
+      for (let d = 0; d < 7; d++) html += cell(d, h);
+    }
+  }
+  g.innerHTML = html;
+  paintGrid();
+}
+function paintGrid() {
+  if (!draft) return;
+  const cd = st && st.timeValid ? st.day : -1, ch = st && st.timeValid ? st.hour : -1;
+  document.querySelectorAll('#grid .c').forEach((c) => {
+    const d = +c.dataset.d, h = +c.dataset.h;
+    c.classList.toggle('on', !!bit(draft.schedule[d], h));
+    c.classList.toggle('cur', d === cd && h === ch);
+  });
+  document.querySelectorAll('#grid [data-day]').forEach((b) => b.classList.toggle('today', +b.dataset.day === cd));
+  document.querySelectorAll('#grid [data-hour]').forEach((b) => b.classList.toggle('today', +b.dataset.hour === ch));
+}
+function setBit(d, h, on) {
+  const m = draft.schedule[d];
+  draft.schedule[d] = (on ? (m | (1 << h)) : (m & ~(1 << h))) >>> 0;
+}
+function schedChanged() { paintGrid(); updateDirty(); renderChart(); }
+
+let painting = false, paintVal = false, lastPtr = '';
+function initGridEvents() {
+  const g = $('#grid');
+  g.addEventListener('pointerdown', (e) => {
+    lastPtr = e.pointerType;
+    const c = e.target.closest('.c');
+    if (!c || !draft || e.pointerType !== 'mouse' || e.button !== 0) return;
+    e.preventDefault();
+    painting = true;
+    paintVal = !bit(draft.schedule[+c.dataset.d], +c.dataset.h);
+    setBit(+c.dataset.d, +c.dataset.h, paintVal);
+    schedChanged();
+  });
+  g.addEventListener('pointerover', (e) => {
+    if (!painting) return;
+    const c = e.target.closest('.c');
+    if (!c) return;
+    const d = +c.dataset.d, h = +c.dataset.h;
+    if (!!bit(draft.schedule[d], h) !== paintVal) { setBit(d, h, paintVal); schedChanged(); }
+  });
+  window.addEventListener('pointerup', () => { painting = false; });
+  g.addEventListener('click', (e) => {
+    if (!draft) return;
+    const c = e.target.closest('.c');
+    if (c) {
+      if (lastPtr === 'mouse') return; // ja gestionat a pointerdown
+      const d = +c.dataset.d, h = +c.dataset.h;
+      setBit(d, h, !bit(draft.schedule[d], h));
+      schedChanged();
+      return;
+    }
+    const db = e.target.closest('[data-day]');
+    if (db) {
+      const d = +db.dataset.day;
+      draft.schedule[d] = draft.schedule[d] === ALL ? 0 : ALL;
+      schedChanged();
+      return;
+    }
+    const hb = e.target.closest('[data-hour]');
+    if (hb) {
+      const h = +hb.dataset.hour;
+      const allOn = draft.schedule.every((m) => bit(m, h));
+      for (let d = 0; d < 7; d++) setBit(d, h, !allOn);
+      schedChanged();
+    }
+  });
+}
+
+// ---------- Formulari ----------
+function fillForm() {
+  const thr = $('#thr');
+  if (document.activeElement !== thr) thr.value = numToInput(draft.threshold);
+  thr.classList.remove('invalid');
+  $('#src').value = draft.source;
+  $('#nod').value = draft.noData;
+  paintGrid();
+}
+
+async function save() {
+  const t = draft.threshold;
+  if (!isFinite(t) || t < THR_MIN || t > THR_MAX) {
+    toast('El llindar ha de ser un número entre ' + fmt(THR_MIN, 0) + ' i ' + fmt(THR_MAX, 0) + ' €/kWh', true);
+    $('#thr').focus();
+    return;
+  }
+  const btn = $('#saveBtn');
+  btn.disabled = true;
+  try {
+    const s = await api('/api/config', { threshold: t, source: draft.source, noData: draft.noData, schedule: draft.schedule });
+    applyState(s, true);
+    toast('Configuració desada');
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function refreshPrices() {
+  const btn = $('#refreshBtn');
+  btn.disabled = true;
+  btn.textContent = 'Actualitzant…';
+  try {
+    const s = await api('/api/refresh', {});
+    applyState(s);
+    if (CLOUD) {
+      // En remot, l'ESP32 rep la petició en uns 10 s i després publica els preus nous
+      toast("Petició enviada: l'ESP32 actualitzarà els preus d'aquí a uns segons");
+      setTimeout(loadState, 15000);
+      setTimeout(loadState, 30000);
+      return;
+    }
+    const src = s.config.source;
+    const hasToday = s.days[0][src].some((v) => v != null);
+    const hasTomorrow = s.days[1].date && s.days[1][src].some((v) => v != null);
+    if (!hasToday) toast('No s\'han pogut obtenir els preus d\'avui' + (s.errToday ? ': ' + s.errToday : ''), true);
+    else toast('Preus actualitzats' + (hasTomorrow ? ' (avui i demà)' : ' (els de demà encara no hi són)'));
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Actualitza els preus';
+  }
+}
+
+// ---------- Dades ----------
+function renderInfo() {
+  const s = st, src = s.config.source;
+  const nT = s.days[0][src].filter((v) => v != null).length;
+  const nM = s.days[1].date ? s.days[1][src].filter((v) => v != null).length : 0;
+  const rows = [
+    ['Darrera descàrrega', s.lastFetch || '—'],
+    ['Preus d\'avui', nT ? nT + ' h de ' + SRC_NAMES[src] + (s.errToday ? ' · ' + s.errToday : '') : 'No disponibles' + (s.errToday ? ' · ' + s.errToday : ''), !nT || !!s.errToday],
+    ['Preus de demà', nM ? nM + ' h de ' + SRC_NAMES[src] : 'Pendents (es publiquen cap a les 20:15)' + (s.errTomorrow ? ' · darrer intent: ' + s.errTomorrow : '')],
+    ['Adreça', 'http://' + s.host + '.local · ' + s.ip],
+    ['WiFi', s.rssi + ' dBm'],
+    ['En marxa', uptime(s.uptime)],
+    ['Memòria lliure', Math.round(s.heap / 1024) + ' KB'],
+  ];
+  const c = s.cloud;
+  if (c && c.enabled) {
+    rows.push(['Accés remot', c.error
+      ? 'Supabase: ' + c.error
+      : 'Supabase: correcte' + (c.lastOk ? ' (darrer contacte: ' + c.lastOk + ')' : ''), !!c.error]);
+  } else if (c) {
+    rows.push(['Accés remot', 'Desactivat']);
+  }
+  const dl = $('#info');
+  dl.innerHTML = '';
+  for (const [k, v, warn] of rows) {
+    const dt = document.createElement('dt');
+    dt.textContent = k;
+    const dd = document.createElement('dd');
+    dd.textContent = v;
+    if (warn) dd.className = 'warn';
+    dl.append(dt, dd);
+  }
+}
+
+// ---------- Inicialització ----------
+function init() {
+  $('#themeBtn').addEventListener('click', () => {
+    const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('rp-theme', t); } catch (e) { /* sense emmagatzematge */ }
+  });
+  document.querySelectorAll('#modeSeg button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+    tab = +b.dataset.tab;
+    selHour = null;
+    document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    renderChart();
+  }));
+  $('#chart').addEventListener('click', (e) => {
+    const r = e.target.closest('.hit');
+    if (!r) return;
+    selHour = +r.dataset.h;
+    renderChart();
+  });
+  $('#chart').addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = e.target.closest('.hit');
+    if (r) showInfo(+r.dataset.h);
+  });
+  $('#chart').addEventListener('pointerleave', () => { if (st) showInfo(selHour != null ? selHour : (tab === 0 && st.timeValid ? st.hour : null)); });
+
+  $('#thr').addEventListener('input', (e) => {
+    if (!draft) return;
+    const v = parseNum(e.target.value);
+    draft.threshold = v;
+    e.target.classList.toggle('invalid', !isFinite(v) || v < THR_MIN || v > THR_MAX);
+    updateDirty();
+    renderChart();
+  });
+  $('#src').addEventListener('change', (e) => { if (!draft) return; draft.source = e.target.value; updateDirty(); renderChart(); });
+  $('#nod').addEventListener('change', (e) => { if (!draft) return; draft.noData = e.target.value; updateDirty(); });
+  $('#allBtn').addEventListener('click', () => { if (!draft) return; draft.schedule = draft.schedule.map(() => ALL); schedChanged(); });
+  $('#noneBtn').addEventListener('click', () => { if (!draft) return; draft.schedule = draft.schedule.map(() => 0); schedChanged(); });
+  $('#saveBtn').addEventListener('click', save);
+  $('#refreshBtn').addEventListener('click', refreshPrices);
+  window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  initGridEvents();
+  renderGrid();
+  mqWide.addEventListener('change', renderGrid);
+  let rt = null;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(renderChart, 120); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadState(); });
+
+  if (CLOUD) {
+    document.title = 'RelePreu (remot)';
+    $('#loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('#loginBtn');
+      btn.disabled = true;
+      try {
+        await sbLogin($('#loginEmail').value.trim(), $('#loginPass').value);
+        $('#loginPass').value = '';
+        hideLogin();
+        $('#clock').textContent = 'Connectant…';
+        await loadState();
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    $('#logoutBtn').addEventListener('click', sbLogout);
+    sbLoad();
+    if (sbSession) hideLogin(); else showLogin();
+  }
+
+  loadState();
+  setInterval(loadState, POLL_MS);
+}
+init();
+</script>
+</body>
+</html>
